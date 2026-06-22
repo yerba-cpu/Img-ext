@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Extractor de imágenes</title>
+<style>
+  :root{
+    --bg: #14110f;
+    --bg-raised: #1c1815;
+    --line: #332c24;
+    --amber: #ff9d33;
+    --amber-dim: #c97a25;
+    --text: #e8e2d6;
+    --text-dim: #948a7a;
+    --danger: #d65454;
+    --mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+    --sans: 'Inter', system-ui, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);}
+  body{
+    padding:0 0 88px 0;
+    min-height:100vh;
+  }
+  header{
+    position:sticky; top:0; z-index:10;
+    background:var(--bg);
+    border-bottom:1px solid var(--line);
+    padding:14px 16px 12px;
+  }
+  .scan-label{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.12em;
+    color:var(--amber-dim);
+    text-transform:uppercase;
+    display:flex; align-items:center; gap:8px;
+  }
+  .scan-label::before{
+    content:'';
+    width:6px; height:6px; border-radius:50%;
+    background:var(--amber);
+    box-shadow:0 0 6px var(--amber);
+  }
+  h1{
+    font-size:19px; margin:6px 0 2px; font-weight:700; letter-spacing:-.01em;
+  }
+  .src{
+    font-family:var(--mono); font-size:11px; color:var(--text-dim);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .toolbar{
+    display:flex; gap:8px; margin-top:12px;
+  }
+  .btn{
+    font-family:var(--sans); font-weight:600; font-size:13px;
+    border:1px solid var(--line); background:var(--bg-raised); color:var(--text);
+    padding:9px 14px; border-radius:8px; flex:1;
+    display:flex; align-items:center; justify-content:center; gap:6px;
+  }
+  .btn.primary{ background:var(--amber); color:#1a1206; border-color:var(--amber); }
+  .btn:active{ transform:scale(0.97); }
+  .empty{
+    padding:60px 24px; text-align:center; color:var(--text-dim);
+  }
+  .empty .big{ font-family:var(--mono); font-size:13px; color:var(--amber-dim); margin-bottom:8px; }
+
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap:10px;
+    padding:14px 16px;
+  }
+  .card{
+    background:var(--bg-raised);
+    border:1px solid var(--line);
+    border-radius:10px;
+    overflow:hidden;
+    position:relative;
+  }
+  .thumb-wrap{
+    position:relative;
+    background:
+      linear-gradient(45deg, #221d17 25%, transparent 25%) 0 0/16px 16px,
+      linear-gradient(-45deg, #221d17 25%, transparent 25%) 0 0/16px 16px,
+      linear-gradient(45deg, transparent 75%, #221d17 75%) 0 0/16px 16px,
+      linear-gradient(-45deg, transparent 75%, #221d17 75%) 0 0/16px 16px,
+      #18140f;
+  }
+  .thumb-wrap img{
+    display:block; width:100%; height:140px; object-fit:contain;
+    -webkit-touch-callout:default;
+  }
+  .idx{
+    position:absolute; top:6px; left:6px;
+    font-family:var(--mono); font-size:10px; color:var(--amber);
+    background:rgba(20,17,15,0.85);
+    padding:2px 6px; border-radius:4px; border:1px solid var(--line);
+  }
+  .meta{
+    padding:8px 9px 10px;
+  }
+  .meta .dim{
+    font-family:var(--mono); font-size:11px; color:var(--text-dim);
+  }
+  .meta .hint{
+    font-size:10.5px; color:var(--text-dim); margin-top:4px; line-height:1.4;
+  }
+  .save-link{
+    display:block; margin-top:7px;
+    font-size:12px; font-weight:600; color:var(--amber);
+    text-decoration:none; text-align:center;
+    border:1px solid var(--amber-dim); border-radius:6px;
+    padding:6px 0;
+  }
+  .save-link:active{ background:rgba(255,157,51,0.12); }
+
+  .footbar{
+    position:fixed; bottom:0; left:0; right:0;
+    background:var(--bg); border-top:1px solid var(--line);
+    padding:10px 16px 14px;
+    display:flex; gap:8px;
+  }
+  .footbar .count{
+    font-family:var(--mono); font-size:11px; color:var(--text-dim);
+    align-self:center; white-space:nowrap; padding-right:4px;
+  }
+  .howto{
+    margin:0 16px 10px; padding:11px 12px;
+    background:var(--bg-raised); border:1px dashed var(--line); border-radius:8px;
+    font-size:12px; color:var(--text-dim); line-height:1.5;
+  }
+  .howto b{ color:var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="scan-label">Escaneo completo</div>
+  <h1 id="title">Imágenes encontradas</h1>
+  <div class="src" id="srcUrl">—</div>
+  <div class="toolbar">
+    <button class="btn primary" id="downloadAllBtn">⬇ Abrir todas en pestañas</button>
+  </div>
+</header>
+
+<div class="howto" id="howto">
+  <b>Para guardar:</b> mantén presionada una imagen → "Descargar imagen" o "Guardar imagen". El botón de arriba abre cada una en una pestaña nueva por si tu navegador bloquea varias a la vez, acéptalo cuando te lo pregunte.
+</div>
+
+<div id="content"></div>
+
+<div class="footbar">
+  <span class="count" id="footCount"></span>
+</div>
+
+<script>
+function getParams(){
+  const hash = location.hash.slice(1);
+  try {
+    return JSON.parse(decodeURIComponent(hash));
+  } catch(e){
+    return null;
+  }
+}
+
+function fmtBytesGuess(w,h){
+  if(!w || !h) return '';
+  return w + ' × ' + h;
+}
+
+function render(){
+  const data = getParams();
+  const content = document.getElementById('content');
+  const srcUrl = document.getElementById('srcUrl');
+  const footCount = document.getElementById('footCount');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+
+  if(!data || !data.images || data.images.length === 0){
+    content.innerHTML = '<div class="empty"><div class="big">[ sin resultados ]</div>No se encontraron imágenes, o el enlace llegó vacío. Vuelve a la página y toca el marcador de nuevo.</div>';
+    downloadAllBtn.style.display = 'none';
+    return;
+  }
+
+  srcUrl.textContent = data.page || '';
+  footCount.textContent = data.images.length + ' imagen(es) detectada(s)';
+
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+
+  data.images.forEach((img, i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const dim = fmtBytesGuess(img.w, img.h);
+    card.innerHTML = `
+      <div class="thumb-wrap">
+        <span class="idx">#${i+1}</span>
+        <img src="${img.url}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.parentElement.style.opacity='0.35'">
+      </div>
+      <div class="meta">
+        <div class="dim">${dim || 'tamaño desconocido'}</div>
+        <div class="hint">Toca y mantén presionado para guardar</div>
+        <a class="save-link" href="${img.url}" target="_blank" rel="noreferrer">Abrir tamaño completo ↗</a>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  content.appendChild(grid);
+
+  downloadAllBtn.addEventListener('click', () => {
+    data.images.forEach((img, i) => {
+      setTimeout(() => {
+        window.open(img.url, '_blank');
+      }, i * 250);
+    });
+  });
+}
+
+render();
+</script>
+</body>
+  </html>
